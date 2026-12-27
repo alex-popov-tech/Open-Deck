@@ -234,6 +234,10 @@ static void runCommand(char* cmd) {
     board_fake_touch(x, y, ms);
   }
   else if (!strcmp(cmd, "name")) settings_name_edit();
+  else if (!strcmp(cmd, "alerttest") && n >= 0 && n <= 3) {   // alerttest 1|2|3: show the alert band for 30 s
+    g_alertTest = n;
+    g_alertTestUntil = millis() + 30000;
+  }
   else if (!strcmp(cmd, "mem")) {
     Serial.printf("#MEM internal %u (largest %u), PSRAM %u (largest %u), loop stack free %u\n",
                   heap_caps_get_free_size(MALLOC_CAP_INTERNAL), heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),

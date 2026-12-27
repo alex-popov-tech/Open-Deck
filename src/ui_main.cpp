@@ -258,12 +258,16 @@ static void setThumb(lv_image_dsc_t& d, uint8_t* px, int size) {
 // ---------------------------------------------------------------------
 //  Screensaver (saver.cpp): only when no printer is preparing / printing / paused
 // ---------------------------------------------------------------------
+static bool nightDark = false;   // night mode "screen off": dark right now
+
 static void saverTick() {
+  if (nightDark) return;   // nobody sees it, and a starting print must not light up the screen
   bool anyJob = false;
   for (uint8_t i = 0; i < MAX_PRINTERS; i++)
     if (g_snapUsed[i] && jobActive(ui_job(i))) anyJob = true;
   if (saver_active()) {
-    if (anyJob && !saver_is_preview()) saver_hide();
+    bool stayDark = saver_screen_off() && g_set.nightMode == 2 && ui_night_now();
+    if (anyJob && !saver_is_preview() && !stayDark) saver_hide();
     else saver_update();
     return;
   }
@@ -275,10 +279,12 @@ static void saverTick() {
 // ---------------------------------------------------------------------
 //  Brightness and night mode. The backlight of this board is only on / off, so
 //  "darker" is a black layer with some transparency over everything (it does not
-//  catch touches). Night mode "screen off" switches the backlight off; a touch turns
-//  it on again for 30 seconds.
+//  catch touches). Night mode "screen off" switches the backlight off and stops drawing; a
+//  tap turns it on again until 30 seconds pass without a touch. WiFi and all readings (grid
+//  history, printers) go on as usual.
 // ---------------------------------------------------------------------
 static lv_obj_t* dimLayer = nullptr;
+static lv_obj_t* nightCatch = nullptr;   // takes the waking tap, so it does not press a button underneath
 
 bool ui_night_now() {
   if (!g_set.nightMode) return false;
@@ -291,15 +297,37 @@ bool ui_night_now() {
   return f < to ? (t.tm_hour >= f && t.tm_hour < to) : (t.tm_hour >= f || t.tm_hour < to);
 }
 
+static void nightScreen(bool dark) {
+  if (dark == nightDark) return;
+  if (dark) {
+    if (saver_active()) saver_hide();   // stops its animation
+    nightDark = true;
+    lv_obj_remove_flag(nightCatch, LV_OBJ_FLAG_HIDDEN);
+    board_backlight(false);
+    lv_display_enable_invalidation(nullptr, false);   // nothing is drawn until the screen is on again
+  } else {
+    nightDark = false;
+    lv_display_enable_invalidation(nullptr, true);
+    lv_obj_add_flag(nightCatch, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_invalidate(lv_screen_active());
+    lv_display_trigger_activity(nullptr);
+    lv_refr_now(nullptr);   // current picture first, then light
+    board_backlight(true);
+  }
+  Serial.printf("[night] screen %s\n", dark ? "off" : "on");
+}
+
 static void brightnessTick() {
   bool night = ui_night_now();
   int bright = constrain((int)g_set.bright, 40, 100);
   if (night && g_set.nightMode == 1) bright = min(bright, 35);   // night: darker
   lv_opa_t opa = (lv_opa_t)((100 - bright) * 255 / 100);
   if (lv_obj_get_style_bg_opa(dimLayer, 0) != opa) lv_obj_set_style_bg_opa(dimLayer, opa, 0);
-  // night: screen off unless touched in the last 30 s
-  bool want = !(night && g_set.nightMode == 2 && lv_display_get_inactive_time(nullptr) > 30000);
-  if (saver_screen_off()) want = false;   // screensaver "screen off": dark until touched
+  // night: screen off 30 s after the last touch, on again by a tap (nightCatch) or in the morning
+  bool nightOff = night && g_set.nightMode == 2;
+  if (!nightOff) nightScreen(false);
+  else if (!saver_screen_off() && lv_display_get_inactive_time(nullptr) > 30000) nightScreen(true);
+  bool want = !nightDark && !saver_screen_off();   // screensaver "screen off": dark until touched
   if (want != board_backlight_on()) {
     board_backlight(want);
     Serial.printf("[night] screen %s\n", want ? "on" : "off");
@@ -330,6 +358,10 @@ void ui_init() {
   lv_obj_set_style_bg_opa(dimLayer, LV_OPA_TRANSP, 0);
   lv_obj_remove_flag(dimLayer, LV_OBJ_FLAG_CLICKABLE);
   lv_obj_add_flag(dimLayer, LV_OBJ_FLAG_IGNORE_LAYOUT);
+  nightCatch = ui_box(lv_layer_sys(), 0, 0, SCREEN_W, SCREEN_H);
+  lv_obj_add_flag(nightCatch, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_add_event_cb(nightCatch, [](lv_event_t*) { nightScreen(false); }, LV_EVENT_CLICKED, nullptr);
+  lv_obj_add_flag(nightCatch, LV_OBJ_FLAG_HIDDEN);
   ui_rebuild_printers();
 
   if (!g_set.ssid[0]) setup_wifi_open(true);
@@ -379,6 +411,36 @@ void ui_tick() {
     filamentDirty = true;
     if (curTab == TAB_PRINTERS) cards_update(i);
     detail_update(i);
+  }
+  if (curTab == TAB_PRINTERS) cards_sort_tick();   // personal build: active cards first
+  // personal build: air alert band (new data, test command, and the 3-minute "no news" check)
+  {
+    static uint32_t alV = UINT32_MAX, lastA = 0;
+    static uint8_t testShown = 0;
+    LOCK();
+    uint32_t av = g_alert.version;
+    UNLOCK();
+    uint8_t test = (int32_t)(g_alertTestUntil - millis()) > 0 ? g_alertTest : 0;
+    if (av != alV || test != testShown || millis() - lastA > 5000) {
+      alV = av;
+      testShown = test;
+      lastA = millis();
+      if (curTab == TAB_PRINTERS) cards_update_alert();
+    }
+  }
+  // personal build: battery / weather cards (new data, and every 30 s for "offline" / clock)
+  {
+    static uint32_t batV = UINT32_MAX, wxV = UINT32_MAX, pwV = UINT32_MAX, lastW = 0;
+    LOCK();
+    uint32_t bv = g_battery.version, wv = g_weather.version, pv = g_power.version + g_gridDayVer + g_claudeVer;
+    UNLOCK();
+    if (bv != batV || wv != wxV || pv != pwV || millis() - lastW > 30000) {
+      batV = bv;
+      wxV = wv;
+      pwV = pv;
+      lastW = millis();
+      if (curTab == TAB_PRINTERS) cards_update_widgets();
+    }
   }
   if (curTab == TAB_FILAMENT && filamentDirty && millis() - lastFilamentRefresh > 5000) {
     lastFilamentRefresh = millis();

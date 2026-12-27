@@ -20,3 +20,13 @@
 
 // 1 = print every received printer report to the serial monitor (debugging)
 #define DEBUG_MQTT    0
+
+// ---- personal build: battery + weather cards ----
+// addresses, serial numbers and the location are in secrets.h, which is not in git
+#if __has_include("secrets.h")
+#include "secrets.h"
+#else
+#include "secrets.example.h"
+#endif
+#define BATTERY_AH       280              // battery capacity, for "Full in" / "Empty in"
+#define SHOW_WEATHER     1                // 1 = weather card on the Printers page

@@ -16,7 +16,7 @@ FONT_DECL(inter_b_28) FONT_DECL(inter_b_30) FONT_DECL(inter_b_35) FONT_DECL(inte
 const lv_font_t *F11, *F12, *F14, *F16;
 const lv_font_t *S12, *S14, *S16, *S18;
 const lv_font_t *B14, *B16, *B18, *B20, *B24, *B28, *B36, *B120;
-const lv_font_t *I16, *I20, *I24, *I28, *I32, *I48;
+const lv_font_t *I16, *I20, *I24, *I28, *I32, *I48, *I72;
 
 // icons: rendered from the TTF at runtime; size in pixels of the 7 design (PX, board.h)
 static lv_font_t* mk(const uint8_t* d, size_t n, int size, size_t cache, const lv_font_t* fallback) {
@@ -42,6 +42,7 @@ void fonts_init() {
   I28 = mk(ttf_icons, ttf_icons_size, 28, 24, nullptr);
   I32 = mk(ttf_icons, ttf_icons_size, 32, 16, nullptr);
   I48 = mk(ttf_icons, ttf_icons_size, 48, 8, nullptr);
+  I72 = mk(ttf_icons, ttf_icons_size, 72, 4, nullptr);   // weather card
 
   F11 = bm(inter_m_11, inter_m_14, I16);
   F12 = bm(inter_m_12, inter_m_15, I16);

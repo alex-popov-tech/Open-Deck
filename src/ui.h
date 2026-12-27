@@ -129,6 +129,17 @@ lv_obj_t* ui_color_squares(lv_obj_t* parent, const PrinterState& s, int maxCount
 void cards_build(lv_obj_t* parent);
 void cards_update(uint8_t slot);
 void cards_update_thumb(uint8_t slot);
+// personal build: widget cards in the printer grid (ids after the printer slots)
+#define W_BATTERY  MAX_PRINTERS
+#define W_WEATHER  (MAX_PRINTERS + 1)
+#define W_CLAUDE   (MAX_PRINTERS + 2)   // Claude plan usage
+#define W_HOME     W_BATTERY            // battery + grid + DTEK schedule
+#define WIDGETS_SHOWN (0x01 | (SHOW_WEATHER ? 0x02 : 0) | 0x04)
+#define N_WIDGETS  3
+#define GRID_MAX   (MAX_PRINTERS + N_WIDGETS)
+void cards_update_widgets();
+void cards_sort_tick();      // smart order: from ui_tick while the Printers page is shown
+void cards_update_alert();   // air alert band over the top of the cards
 
 // ---- detail (ui_detail.cpp) ----
 void detail_open(uint8_t slot);

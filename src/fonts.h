@@ -9,13 +9,27 @@
 extern const lv_font_t *F11, *F12, *F14, *F16;          // Medium (body text)
 extern const lv_font_t *S12, *S14, *S16, *S18;          // SemiBold
 extern const lv_font_t *B14, *B16, *B18, *B20, *B24, *B28, *B36, *B120;   // Bold
-extern const lv_font_t *I16, *I20, *I24, *I28, *I32, *I48;    // icons only
+extern const lv_font_t *I16, *I20, *I24, *I28, *I32, *I48, *I72;    // icons only
 
 void fonts_init();
 
 #define ICO_SAVER        "\xEE\xA9\x86"   // nights_stay (moon): open the screensaver
 #define ICO_SD           "\xEE\x98\xA3"   // sd_card
 #define ICO_BAR_CHART    "\xEE\x89\x8B"   // insert_chart (statistics)
+// personal build: battery + weather cards
+#define ICO_WX_SUN       "\xEE\x90\xB0"   // wb_sunny
+#define ICO_WX_MOON      "\xEE\xA9\x86"   // nights_stay
+#define ICO_WX_PARTLY    "\xEE\x8F\x9D"   // filter_drama
+#define ICO_WX_CLOUD     "\xEE\x8A\xBD"   // cloud
+#define ICO_WX_FOG       "\xEE\xA0\x98"   // foggy
+#define ICO_WX_DRIZZLE   "\xEE\x8F\xAA"   // grain
+#define ICO_WX_RAIN      "\xEF\x86\xAD"   // umbrella
+#define ICO_WX_SNOW      "\xEE\xAC\xBB"   // ac_unit
+#define ICO_WX_STORM     "\xEE\xAF\x9B"   // thunderstorm
+#define ICO_WX_WIND      "\xEE\xBF\x98"   // air
+#define ICO_WX_HUMIDITY  "\xEE\x9E\x98"   // water_drop
+#define ICO_BOLT         "\xEE\xA8\x8B"   // bolt
+#define ICO_SWAP_VERT    "\xEE\xA3\x95"   // swap_vert
 
 // Material Icons code points (UTF-8 via \u escapes)
 #define ICO_ADD          ""

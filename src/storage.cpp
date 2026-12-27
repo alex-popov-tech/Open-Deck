@@ -16,6 +16,7 @@ Settings     g_set;
 uint32_t     g_ack[MAX_PRINTERS];
 uint8_t      g_art[MAX_PRINTERS];
 bool         g_demo = false;
+uint8_t      g_widgetPos[3] = {253, 254, 255};   // default: battery, weather, Claude at the end of the grid
 
 static Preferences prefs;
 
@@ -39,6 +40,7 @@ void storage_load() {
   g_set.nightFrom = prefs.isKey("nfrom") ? prefs.getUChar("nfrom", 22) : 22;
   g_set.nightTo = prefs.isKey("nto") ? prefs.getUChar("nto", 7) : 7;
   if (!prefs.isKey("sbg") || !prefs.getString("sbg", g_set.saverBg, sizeof(g_set.saverBg))) g_set.saverBg[0] = 0;
+  g_set.smartOrder = prefs.isKey("smart") ? prefs.getUChar("smart", 1) : 1;
   g_set.saverOff = prefs.isKey("soff") ? prefs.getUChar("soff", 0) : 0;
 
   for (uint8_t i = 0; i < MAX_PRINTERS; i++) {
@@ -65,6 +67,8 @@ void storage_load() {
       prefs.putBytes(k, &c, sizeof(c));
     }
   }
+  if (prefs.isKey("claude") && prefs.getBytesLength("claude") == sizeof(g_claude)) prefs.getBytes("claude", &g_claude, sizeof(g_claude));
+  if (prefs.isKey("wpos")) prefs.getBytes("wpos", g_widgetPos, sizeof(g_widgetPos));
   // display order: saved order first, then any slot that is missing in it
   uint8_t saved[MAX_PRINTERS];
   size_t n = prefs.isKey("order") ? prefs.getBytes("order", saved, sizeof(saved)) : 0;
@@ -131,6 +135,7 @@ void storage_save_settings() {
   putU8("nfrom", g_set.nightFrom);
   putU8("nto", g_set.nightTo);
   putU8("soff", g_set.saverOff);
+  putU8("smart", g_set.smartOrder);
   if (!prefs.isKey("sbg") || prefs.getString("sbg", "") != String(g_set.saverBg)) prefs.putString("sbg", g_set.saverBg);
   board_resync();
 }
@@ -217,6 +222,26 @@ void storage_save_order() {
   storage_check_order();   // never store a broken list
   prefs.putBytes("order", g_order, g_orderCount);
   board_resync();
+}
+
+void storage_load_gridday(GridDay& d) {
+  if (prefs.isKey("gday") && prefs.getBytesLength("gday") == sizeof(d)) prefs.getBytes("gday", &d, sizeof(d));
+}
+
+void storage_save_gridday(const GridDay& d) {
+  if (g_demo) return;
+  prefs.putBytes("gday", &d, sizeof(d));
+}
+
+void storage_save_claude(const ClaudeUsage& u) {
+  if (g_demo) return;
+  prefs.putBytes("claude", &u, sizeof(u));
+  board_resync();
+}
+
+void storage_save_widgets() {
+  if (g_demo) return;
+  prefs.putBytes("wpos", g_widgetPos, sizeof(g_widgetPos));
 }
 
 int printers_add(const PrinterConfig& c, uint8_t brand, const char* secret) {

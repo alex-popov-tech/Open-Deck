@@ -127,6 +127,7 @@ void setup() {
   moonraker_start();
   elegoo_start();
   anycubic_start();
+  extras_start();   // personal build: battery + weather
   discover_start();
   thumb_start();
   Serial.printf("Free internal %u, PSRAM %u\n", heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
@@ -169,6 +170,7 @@ void loop() {
   if (WiFi.status() == WL_CONNECTED) {
     if (!otaUp) { otaSetup(); otaUp = true; }
     ArduinoOTA.handle();
+    claude_usage_poll();
   }
   delay(4);
 }

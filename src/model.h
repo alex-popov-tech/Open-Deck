@@ -124,6 +124,7 @@ struct Settings {
   uint8_t nightMode;              // 0 off, 1 darker, 2 screen off (tap to wake)
   uint8_t nightFrom, nightTo;     // hours
   char    saverBg[40];            // screensaver background: "" standard, "*" random, else file in /sd/backgrounds
+  uint8_t smartOrder;             // 1 = cards with something going on first (personal build)
   uint8_t saverOff;               // 1 = instead of the clock screensaver the screen turns off (tap to wake)
 };
 
@@ -151,6 +152,8 @@ void storage_save_settings();
 void storage_save_printer(uint8_t slot);
 void storage_delete_printer(uint8_t slot);
 void storage_save_order();
+extern uint8_t g_widgetPos[3];        // personal build: grid positions of the battery / weather / power card
+void storage_save_widgets();
 bool storage_check_order();   // every used slot exactly once; repairs and returns true if not
 void storage_save_ack(uint8_t slot);
 int  printers_add(const PrinterConfig& c, uint8_t brand, const char* secret = "");   // slot or -1 when full
@@ -259,3 +262,63 @@ int  camera_take(uint16_t*& px, int& w, int& h, const char*& msg);   // 0 busy, 
 void history_init();
 void history_queue(const HistoryEvent& e);
 bool history_pop(HistoryEvent& e);
+
+// ---- extras.cpp (personal build): home battery + weather, read under LOCK ----
+#include "extras_logic.h"
+struct BatteryState {
+  bool     ok = false;            // at least one good reading
+  uint32_t lastOkMs = 0;
+  BatteryReading r;
+  float    avgCurrentA = 0;       // mean of the last readings (smoother estimate)
+  uint32_t version = 0;
+};
+struct WeatherState {
+  bool     ok = false;
+  uint32_t lastOkMs = 0;
+  float    temp = 0, feels = 0, wind = 0, tmin = 0, tmax = 0;
+  int      humidity = 0, code = 0;
+  bool     day = true;
+  uint32_t version = 0;
+};
+struct PowerState {
+  bool       ok = false;          // last answer was a good report
+  uint32_t   lastOkMs = 0;
+  char       date[11] = "";       // "YYYY-MM-DD" the minutes below count from
+  bool       hasToday = false;    // schedule for today known
+  uint8_t    n = 0;
+  PowerRange r[48];               // today + tomorrow (+1440), merged
+  bool       outage = false;      // DTEK reports an outage right now
+  bool       outTimes = false;    // ... and its from / to could be read
+  int16_t    outFrom = 0, outTo = 0;
+  uint32_t   version = 0;
+};
+extern BatteryState g_battery;
+extern PowerState   g_power;
+#include "alert_parse.h"
+struct AlertState {
+  bool       ok = false;
+  uint32_t   lastOkMs = 0;
+  AlertLevel level = ALERT_NONE;
+  uint32_t   since = 0;           // UTC seconds, 0 = unknown
+  uint32_t   version = 0;
+};
+extern AlertState   g_alert;
+extern volatile uint8_t  g_alertTest;        // serial "alerttest N": show level N ...
+extern volatile uint32_t g_alertTestUntil;   // ... until this millis()
+extern GridDay      g_gridDay;          // what the grid actually did today (inverter)
+extern uint32_t     g_gridDayVer;
+void storage_load_gridday(GridDay& d);
+void storage_save_gridday(const GridDay& d);
+extern WeatherState g_weather;
+void extras_start();
+
+// ---- claude_usage.cpp (personal build): Claude plan limits, sent by a Mac (UI task only) ----
+struct ClaudeUsage {
+  uint8_t  h5 = 0, wk = 0;             // % used: 5-hour window, week
+  uint32_t h5Reset = 0, wkReset = 0;   // UTC seconds
+  uint32_t updated = 0;                // UTC seconds, 0 = never
+};
+extern ClaudeUsage g_claude;
+extern uint32_t    g_claudeVer;
+void claude_usage_poll();              // from loop() while WiFi is connected
+void storage_save_claude(const ClaudeUsage& u);

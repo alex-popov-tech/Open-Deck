@@ -192,7 +192,7 @@ static int      bounceLines = 10;
 // 7B: Waveshare's demo uses 30 MHz (33 frames/s). With 1024 pixels per line that needs about
 //   44 MB/s from PSRAM during a line, against 27 MB/s on the 7; every redraw (CPU writes to
 //   PSRAM) then made a bounce buffer refill late and the picture jumped down by one block for
-//   a frame. 20 MHz (22 frames/s) needs about 30 MB/s, close to the 7. Serial "pclk N" to try others.
+//   a frame. 20 MHz (28 frames/s with short blanking) needs about 30 MB/s, close to the 7. Serial "pclk N" to try others.
 static uint32_t pclkHz = 14 * 1000 * 1000;
 static int      lineClocks = 0;   // pixel clocks per line incl. porches (set in panelInit)
 
@@ -294,13 +294,16 @@ static void panelInit() {
   cfg.timings.pclk_hz = pclkHz;
   cfg.timings.h_res = PW;
   cfg.timings.v_res = PH;
-  if (is7B) {   // values from Waveshare's 7B demo code (rgb_lcd_port.h)
-    cfg.timings.hsync_pulse_width = 162;
-    cfg.timings.hsync_back_porch = 152;
-    cfg.timings.hsync_front_porch = 48;
-    cfg.timings.vsync_pulse_width = 45;
-    cfg.timings.vsync_back_porch = 13;
-    cfg.timings.vsync_front_porch = 3;
+  if (is7B) {
+    // Shorter blanking than Waveshare's 7B demo code (162/152/48, 45/13/3): 28 instead of
+    // 22 frames/s at the same pixel clock, against flicker. The lines before the picture
+    // (30, about 1.7 ms) leave time to refill the bounce buffers after a restart.
+    cfg.timings.hsync_pulse_width = 20;
+    cfg.timings.hsync_back_porch = 60;
+    cfg.timings.hsync_front_porch = 20;
+    cfg.timings.vsync_pulse_width = 4;
+    cfg.timings.vsync_back_porch = 26;
+    cfg.timings.vsync_front_porch = 5;
   } else {
     cfg.timings.hsync_pulse_width = 4;
     cfg.timings.hsync_back_porch = 8;

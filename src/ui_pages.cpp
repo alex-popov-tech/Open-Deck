@@ -483,6 +483,10 @@ static void saverOffChanged(lv_event_t* e) {
   g_set.saverOff = lv_dropdown_get_selected((lv_obj_t*)lv_event_get_target(e)) ? 1 : 0;
   storage_save_settings();
 }
+static void orderChanged(lv_event_t* e) {
+  g_set.smartOrder = lv_dropdown_get_selected((lv_obj_t*)lv_event_get_target(e)) ? 1 : 0;
+  storage_save_settings();
+}
 static void restartCb(lv_event_t*) { ESP.restart(); }
 
 static const uint8_t BRIGHT[] = { 100, 85, 70, 55, 40 };
@@ -660,6 +664,12 @@ void page_settings_build(lv_obj_t* parent) {
   btn = ui_button(r, ICO_EDIT " Change", C_TEXT, false);
   lv_obj_align(btn, LV_ALIGN_RIGHT_MID, 0, 0);
   lv_obj_add_event_cb(btn, nameEdit, LV_EVENT_CLICKED, nullptr);
+  r = row(s, 44);
+  l = ui_label(r, F14, C_DIM, "Card order");
+  lv_obj_align(l, LV_ALIGN_LEFT_MID, 0, 0);
+  lv_obj_t* od = dropdown(r, "As arranged\nSmart: active cards first", g_set.smartOrder ? 1 : 0, 340);
+  lv_obj_align(od, LV_ALIGN_RIGHT_MID, 0, 0);
+  lv_obj_add_event_cb(od, orderChanged, LV_EVENT_VALUE_CHANGED, nullptr);
   r = row(s, 44);
   l = ui_label(r, F14, C_DIM, "Screensaver when no print is running");
   lv_obj_align(l, LV_ALIGN_LEFT_MID, 0, 0);
