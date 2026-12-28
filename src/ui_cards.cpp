@@ -475,7 +475,7 @@ static void buildWidgetCard(uint8_t id, int pos) {
     c.ringBox = ui_box(k, RCX - RING / 2, RING_Y, RING, RING);
     lv_obj_remove_flag(c.ringBox, LV_OBJ_FLAG_CLICKABLE);
     c.pct = centered(c.ringBox, B36, C_TEXT, "", PX(52));
-    c.symSub = centered(c.ringBox, F12, C_DIM, "5 hours", PX(100));
+    c.symSub = centered(c.ringBox, F12, C_DIM, "5h limit left", PX(100));
     c.remV = centered(k, B20, C_TEXT, "", BELOW_Y + PX(4));
     c.remL = centered(k, S14, C_DIM, "", BELOW_Y + PX(34));
 
@@ -483,7 +483,7 @@ static void buildWidgetCard(uint8_t id, int pos) {
     lv_obj_t* line = ui_box(c.temps, PX(12), 0, CARD_W - PX(24), PX(1));
     lv_obj_set_style_bg_color(line, C_BORDER, 0);
     lv_obj_set_style_bg_opa(line, LV_OPA_COVER, 0);
-    lv_obj_t* wk = ui_label(c.temps, S14, C_DIM, "Week");
+    lv_obj_t* wk = ui_label(c.temps, S14, C_DIM, "Week left");
     lv_obj_set_pos(wk, PX(16), PX(8));
     c.noz = ui_label(c.temps, S14, C_TEXT, "");
     lv_obj_align(c.noz, LV_ALIGN_TOP_RIGHT, PX(-16), PX(8));
@@ -704,6 +704,7 @@ static void updateHome(Card& c, const BatteryState& b, const PowerState& p, cons
 }
 
 #define C_CLAUDE lv_color_hex(0xD97757)   // Claude's terracotta
+// the card shows what is left; u.h5 / u.wk and this color are about what is used
 static lv_color_t usageColor(int pct) { return pct >= 90 ? C_RED : pct >= 75 ? C_YELLOW : C_CLAUDE; }
 
 static void updateClaude(Card& c, const ClaudeUsage& u) {
@@ -727,14 +728,14 @@ static void updateClaude(Card& c, const ClaudeUsage& u) {
     lv_obj_set_style_border_color(c.card, usageColor(max(h5 ? u.h5 : 0, wk ? u.wk : 0)), 0);
   }
 
-  int pct = h5 ? u.h5 : 0;
-  lv_color_t rc = fresh ? usageColor(pct) : C_FAINT;
+  int pct = h5 ? 100 - u.h5 : 0;
+  lv_color_t rc = fresh ? usageColor(h5 ? u.h5 : 0) : C_FAINT;
   if (ringPct[W_CLAUDE] != pct || ringCol[W_CLAUDE] != lv_color_to_u32(rc) || lv_image_get_src(c.ring) != &ringDsc[W_CLAUDE]) {
     renderRing(W_CLAUDE, pct, rc);
     lv_image_set_src(c.ring, &ringDsc[W_CLAUDE]);
     lv_obj_invalidate(c.ring);
   }
-  if (h5) snprintf(t, sizeof(t), "%d%%", u.h5);
+  if (h5) snprintf(t, sizeof(t), "%d%%", 100 - u.h5);
   else strcpy(t, "\xE2\x80\x94");
   ui_set_text(c.pct, t);
   lv_obj_set_style_text_color(c.pct, fresh ? C_TEXT : C_FAINT, 0);
@@ -750,16 +751,21 @@ static void updateClaude(Card& c, const ClaudeUsage& u) {
   else if (ok) strcpy(t, "Waiting for an update");
   ui_set_text(c.remL, t);
 
-  if (wk) snprintf(t, sizeof(t), "%d%%", u.wk);
+  if (wk) snprintf(t, sizeof(t), "%d%%", 100 - u.wk);
   else strcpy(t, "\xE2\x80\x94");
   ui_set_text(c.noz, t);
   lv_obj_set_style_text_color(c.noz, fresh ? C_TEXT : C_FAINT, 0);
   lv_obj_update_layout(c.bar);
   lv_obj_clean(c.bar);
-  if (wk) barSegment(c.bar, 0, u.wk * 1440 / 100, fresh ? usageColor(u.wk) : C_FAINT);
+  if (wk) barSegment(c.bar, 0, (100 - u.wk) * 1440 / 100, fresh ? usageColor(u.wk) : C_FAINT);
   r = u.wkReset;
   t[0] = 0;
-  if (wk) { localtime_r(&r, &tm); strftime(t, sizeof(t), "Resets %a %H:%M", &tm); }
+  if (wk) {
+    int m = (int)((r - now + 59) / 60);
+    if (m >= 1440) snprintf(a, sizeof(a), "%dd %dh", m / 1440, m % 1440 / 60);
+    else fmt_battery_time(m, a, sizeof(a));
+    snprintf(t, sizeof(t), "Resets in %s", a);
+  }
   ui_set_text(c.bed, t);
 }
 
